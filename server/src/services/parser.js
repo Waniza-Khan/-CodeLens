@@ -40,7 +40,7 @@ function parseFile(content) {
   } catch (e) {
     const loc = e.loc || { line: 1, column: 0 };
     result.parseError = cleanMessage(e.message);
-    result.findings.push(syntaxFinding(loc, e.message));
+    result.findings.push(syntaxFinding(loc, e.message, true));
     return result;
   }
 
@@ -180,7 +180,7 @@ function parseFile(content) {
   return result;
 }
 
-function syntaxFinding(loc, message) {
+function syntaxFinding(loc, message, fatal = false) {
   return {
     line: loc.line || 1,
     column: (loc.column || 0) + 1,
@@ -188,7 +188,7 @@ function syntaxFinding(loc, message) {
     rule: 'syntax',
     title: 'Syntax error',
     message: cleanMessage(message),
-    fix: 'Fix the syntax on this line. Check brackets, quotes and commas just before it.'
+    fix: 'Fix the syntax on this line. Check brackets, quotes and commas just before it.' + (fatal ? ' Other checks for this file run once it can be read.' : '')
   };
 }
 

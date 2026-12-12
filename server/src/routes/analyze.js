@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const mongoose = require('mongoose');
 const path = require('path');
+const fs = require('fs');
 const config = require('../config');
 const Project = require('../models/Project');
 const Suggestion = require('../models/Suggestion');
@@ -123,6 +124,28 @@ router.post('/ai/review', express.json({ limit: '200kb' }), async (req, res, nex
 router.get('/ai/status', (req, res) => {
   const { mock, key, provider, model } = config.ai;
   res.json({ mode: mock ? 'demo' : key ? 'live' : 'off', provider: mock || !key ? null : provider, model: mock || !key ? null : model });
+});
+
+/** GET /api/demo — analysis of the built-in demo project. Needs no database, so it always works. */
+const DEMO_DIR = path.join(__dirname, '..', '..', 'demo-project');
+let demoCache = null;
+function loadDemoFiles(dir = DEMO_DIR, base = '') {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = base ? `${base}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...loadDemoFiles(path.join(dir, entry.name), rel));
+    else out.push({ path: rel, content: fs.readFileSync(path.join(dir, entry.name), 'utf8') });
+  }
+  return out;
+}
+router.get('/demo', (req, res, next) => {
+  try {
+    if (!demoCache) {
+      const files = loadDemoFiles();
+      demoCache = { name: 'Demo shop (built-in)', files, ...analyze(files) };
+    }
+    res.json(demoCache);
+  } catch (e) { next(e); }
 });
 
 module.exports = router;

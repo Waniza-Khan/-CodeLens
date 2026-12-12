@@ -113,18 +113,19 @@ function analyze(files) {
     flaggedFiles: nodes.filter((n) => n.flags.length).length,
     parseErrors: nodes.filter((n) => n.parseError).length,
     issueCounts: counts,
-    healthScore: healthScore(counts, cycles.length, nodes.length),
+    healthScore: healthScore(counts, cycles.length, nodes.length, nodes.filter((n) => n.parseError).length),
     thresholds: t
   };
 
   return { nodes, edges, cycles, issues, summary };
 }
 
-/** 100 = no findings. Errors cost most; the penalty is softened for bigger projects. */
-function healthScore(counts, cycleCount, fileCount) {
+/** 100 = no findings. Errors cost most; the penalty is softened for bigger projects, except unreadable files. */
+function healthScore(counts, cycleCount, fileCount, unreadableFiles = 0) {
   const raw = counts.error * 8 + counts.warning * 3 + Math.min(counts.info, 20) * 0.5 + cycleCount * 4;
   const size = Math.max(1, Math.sqrt(fileCount));
-  return Math.max(0, Math.round(100 - raw / size));
+  // A file that cannot even be parsed is a serious problem on its own, so it is not softened by project size.
+  return Math.max(0, Math.round(100 - raw / size - unreadableFiles * 12));
 }
 
 module.exports = { analyze, healthScore };

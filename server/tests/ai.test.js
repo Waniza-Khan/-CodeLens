@@ -118,3 +118,12 @@ test('HTTP: snippet endpoint returns issues with lines; bad input is rejected cl
   assert.ok(['demo', 'live', 'off'].includes(s.mode));
   server.close();
 });
+
+test('HTTP: built-in demo project needs no database and has a mix of issue types', async () => {
+  const server = app.listen(0);
+  const j = await (await fetch(`http://127.0.0.1:${server.address().port}/api/demo`)).json();
+  server.close();
+  const rulesSeen = new Set(j.issues.map((i) => i.rule));
+  for (const r of ['syntax', 'no-undef', 'circular-dependency', 'complexity', 'eqeqeq', 'unused-import']) assert.ok(rulesSeen.has(r), `demo should show ${r}`);
+  assert.ok(j.files.length >= 9);
+});

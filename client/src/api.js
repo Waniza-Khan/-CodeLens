@@ -5,7 +5,7 @@ async function request(path, options) {
   try {
     res = await fetch(BASE + path, options);
   } catch {
-    throw new Error('Cannot reach the CodeLens server. Check that it is running.');
+    throw new Error('Cannot reach the CodeLens server. Start it with "npm start" in the server folder.');
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
@@ -13,23 +13,33 @@ async function request(path, options) {
   return data;
 }
 
+const json = (body) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
 export const api = {
+  health: () => request('/health'),
+  demo: () => request('/demo'),
+  aiStatus: () => request('/ai/status'),
   list: () => request('/projects'),
   get: (id) => request(`/projects/${id}`),
   remove: (id) => request(`/projects/${id}`, { method: 'DELETE' }),
-  upload: (file, name) => {
+  uploadZip: (file) => {
     const body = new FormData();
     body.append('project', file);
-    if (name) body.append('name', name);
     return request('/projects', { method: 'POST', body });
   },
+  uploadFiles: (files) => {
+    const body = new FormData();
+    [...files].forEach((f) => body.append('files', f));
+    return request('/analyze/files', { method: 'POST', body });
+  },
+  image: (file) => {
+    const body = new FormData();
+    body.append('image', file);
+    return request('/analyze/image', { method: 'POST', body });
+  },
+  snippet: (code, filename) => request('/analyze/snippet', json({ code, filename })),
   file: (id, path) => request(`/projects/${id}/file?path=${encodeURIComponent(path)}`),
   impact: (id, path) => request(`/projects/${id}/impact?path=${encodeURIComponent(path)}`),
-  suggest: (id, payload) =>
-    request(`/projects/${id}/suggestions`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload)
-    }),
-  suggestions: (id) => request(`/projects/${id}/suggestions`)
+  suggest: (payload) => request('/ai/suggest', json(payload)),
+  review: (payload) => request('/ai/review', json(payload))
 };

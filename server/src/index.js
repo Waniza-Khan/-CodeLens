@@ -11,7 +11,13 @@ app.use(helmet());
 app.use(cors({ origin: config.clientOrigin }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }));
-app.use('/api/projects', projects);
+// Features that need MongoDB answer clearly instead of hanging when the database is down.
+const needsDb = (req, res, next) => {
+  if (mongoose.connection.readyState === 1) return next();
+  res.status(503).json({ error: 'The database is not connected. Start MongoDB and restart the server to save or reopen projects. Pasting code and the demo still work.' });
+};
+app.use('/api/projects', needsDb, projects);
+app.post('/api/analyze/files', needsDb);
 app.use('/api', analyzeRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found.' }));
@@ -26,9 +32,10 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
-  mongoose.connect(config.mongoUri)
-    .then(() => app.listen(config.port, () => console.log(`CodeLens API on :${config.port}`)))
-    .catch((e) => { console.error('MongoDB connection failed:', e.message); process.exit(1); });
+  app.listen(config.port, () => console.log(`CodeLens API on http://localhost:${config.port}`));
+  mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 5000 })
+    .then(() => console.log('MongoDB connected'))
+    .catch((e) => console.warn(`MongoDB is not connected (${e.message}). The app runs, but saving projects is disabled.`));
 }
 
 module.exports = app;

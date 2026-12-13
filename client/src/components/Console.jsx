@@ -117,7 +117,7 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
               {data && (
                 <>
                   <div className="mini-summary">
-                    <HealthRing score={data.summary.healthScore} size={96} />
+                    <HealthRing score={data.summary.healthScore} size={128} />
                     <div>
                       <strong>{plural(data.summary.issueCounts.error, 'error')} · {plural(data.summary.issueCounts.warning, 'warning')} · {plural(data.summary.issueCounts.info, 'tip')}</strong>
                       <span className="muted small">{data.summary.totalLoc} lines of code · complexity {data.nodes[0].complexity}{checking ? ' · checking…' : ''}</span>

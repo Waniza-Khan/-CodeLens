@@ -9,13 +9,10 @@ import Console from './components/Console.jsx';
 import Workspace from './components/Workspace.jsx';
 import { Logo } from './components/Art.jsx';
 
-const TEAM = ['Neha Aslam', 'Siddiqa', 'Waniza Khan', 'Maryam'];
-
 export default function App() {
   const [session, setSession] = useState(null);
   const [recent, setRecent] = useState([]);
   const [aiMode, setAiMode] = useState('off');
-  const [aiInfo, setAiInfo] = useState(null);
   const [error, setError] = useState('');
   const [demoBusy, setDemoBusy] = useState(false);
   const [serverUp, setServerUp] = useState(true);
@@ -28,7 +25,7 @@ export default function App() {
     api.health().then((h) => {
       setServerUp(true); setDbUp(!!h.db);
       if (h.db) api.list().then(setRecent).catch(() => {});
-      api.aiStatus().then((s) => { setAiMode(s.mode); setAiInfo(s); }).catch(() => {});
+      api.aiStatus().then((s) => { setAiMode(s.mode); }).catch(() => {});
     }).catch(() => setServerUp(false));
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
@@ -85,11 +82,10 @@ export default function App() {
       <footer className="footer">
         <div className="foot-brand"><Logo size={26} /><b>CodeLens</b></div>
         <p>Visual dependency mapping and AI-powered code refactoring.</p>
-        <p className="ai-pill" title="Set in server/.env">
+        <p className="ai-pill">
           <i className={`dot ${aiMode === 'live' ? 'ok' : aiMode === 'demo' ? 'info' : 'warning'}`} />
-          {aiMode === 'live' ? `AI is live (${aiInfo.provider}, ${aiInfo.model})` : aiMode === 'demo' ? 'AI is in demo mode' : 'AI is off. Add a key in server/.env'}
+          {aiMode === 'live' ? 'AI is live' : aiMode === 'demo' ? 'AI is in demo mode' : 'AI is off. Add a key in server/.env'}
         </p>
-        <p className="muted small">Software Construction and Development · Hyderabad Institute for Technology and Management Sciences · {TEAM.join(', ')}</p>
       </footer>
     </>
   );

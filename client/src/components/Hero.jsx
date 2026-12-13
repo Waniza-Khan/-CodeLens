@@ -20,7 +20,7 @@ export default function Hero({ onDemo, demoBusy }) {
         gsap.to('.float-a', { y: -16, duration: 3.2, repeat: -1, yoyo: true, ease: 'sine.inOut' });
         gsap.to('.float-b', { y: 14, duration: 4.1, repeat: -1, yoyo: true, ease: 'sine.inOut' });
         gsap.to('.astro', { rotate: 5, duration: 5, repeat: -1, yoyo: true, ease: 'sine.inOut', transformOrigin: '50% 60%' });
-        gsap.fromTo('.comet', { x: '60vw', y: -30, opacity: 0 }, { x: '-80vw', y: 90, opacity: 1, duration: 2.6, repeat: -1, repeatDelay: 6, ease: 'power1.in' });
+        gsap.fromTo('.comet', { x: '60vw', y: -10, opacity: 0 }, { x: '-80vw', y: 40, opacity: 1, duration: 2.6, repeat: -1, repeatDelay: 6, ease: 'power1.in' });
 
         // 3. Scroll parallax: each layer moves at its own speed
         gsap.utils.toArray('[data-speed]').forEach((el) => {
@@ -68,10 +68,10 @@ export default function Hero({ onDemo, demoBusy }) {
 
       <div className="hero-copy" id="top">
         <h1 className="hero-title">
-          <span className="hero-line"><span>See the shape</span></span>
-          <span className="hero-line"><span>of your code.</span></span>
+          <span className="hero-line"><span>Fix code without</span></span>
+          <span className="hero-line"><span>breaking it.</span></span>
         </h1>
-        <p className="hero-sub">CodeLens maps how every file in a JavaScript project depends on the others, finds errors with their exact line numbers, and shows what a change could break.</p>
+        <p className="hero-sub">Find errors by line number, see how your files depend on each other, and know what a change could break before you make it.</p>
         <div className="hero-actions">
           <button className="btn primary" onClick={() => scrollToTarget('#console')}>Check my code</button>
           <button className="btn ghost" onClick={onDemo} disabled={demoBusy}>{demoBusy ? 'Loading demo…' : 'Try the demo project'}</button>

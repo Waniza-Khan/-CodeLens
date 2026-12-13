@@ -18,8 +18,8 @@
   --info: #6fd3ff;
   --ok: #5ee6b0;
   --radius: 16px;
-  --display: 'Syne', 'Manrope', system-ui, sans-serif;
-  --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --pad: clamp(16px, 5vw, 72px);
   color-scheme: dark;
@@ -105,10 +105,10 @@ select { border-radius: 10px; }
 .l-planet-ring svg { width: clamp(120px, 15vw, 240px); height: auto; }
 .l-planet-small svg { width: clamp(50px, 6vw, 96px); height: auto; }
 .l-comet { inset: 0; }
-.comet { position: absolute; right: 0; top: 5vh; opacity: 0; }
-.hero-copy { position: relative; z-index: 3; max-width: 780px; }
-.hero-title { font-size: clamp(2.6rem, 7.2vw, 5.8rem); font-weight: 800; letter-spacing: -0.04em; line-height: 0.98; }
-.hero-line { display: block; overflow: hidden; padding-bottom: 0.1em; white-space: nowrap; }
+.comet { position: absolute; right: 0; top: 56px; opacity: 0; }
+.hero-copy { position: relative; z-index: 3; max-width: 760px; }
+.hero-title { font-size: clamp(2.4rem, 5.6vw, 4.9rem); font-weight: 800; letter-spacing: -0.035em; line-height: 1.04; }
+.hero-line { display: block; overflow: hidden; padding: 0 0 0.12em; }
 .hero-line > span { display: block; }
 .hero-sub { font-size: clamp(1.05rem, 1.7vw, 1.3rem); color: #d7ccf7; max-width: 52ch; margin: 22px 0 28px; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -366,7 +366,7 @@ tr.selected td { background: rgba(255, 122, 198, 0.12); }
   .ws-stat.score { grid-column: span 2; }
   .two-col, .diff { grid-template-columns: 1fr; }
   .graph { height: 520px; }
-  .hero-title { font-size: clamp(2.6rem, 14vw, 4rem); }
+  .hero-title { font-size: clamp(2.3rem, 11vw, 3.4rem); }
 }
 
 /* Reduced motion: no pinned story, everything visible, nothing animates */

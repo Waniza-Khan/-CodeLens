@@ -65,3 +65,9 @@ test('issues are sorted errors first', () => {
   const r = analyze([f('a.js', `var q = 1;\nconst z = ;\n`)]);
   assert.strictEqual(r.issues[0].severity, 'error');
 });
+
+test('a file that cannot be parsed never scores as healthy', () => {
+  const r = analyze([f('broken.js', 'function g(n) {\n  if (n === 1 {\n    return 1;\n  }\n}')]);
+  assert.ok(r.summary.healthScore <= 49, `score was ${r.summary.healthScore}`);
+  assert.strictEqual(healthScore({ error: 1, warning: 0, info: 0 }, 0, 1, 1) <= 49, true);
+});

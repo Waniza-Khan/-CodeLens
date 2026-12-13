@@ -125,7 +125,9 @@ function healthScore(counts, cycleCount, fileCount, unreadableFiles = 0) {
   const raw = counts.error * 8 + counts.warning * 3 + Math.min(counts.info, 20) * 0.5 + cycleCount * 4;
   const size = Math.max(1, Math.sqrt(fileCount));
   // A file that cannot even be parsed is a serious problem on its own, so it is not softened by project size.
-  return Math.max(0, Math.round(100 - raw / size - unreadableFiles * 12));
+  const score = Math.max(0, Math.round(100 - raw / size - unreadableFiles * 12));
+  // Code that cannot be read (syntax error) cannot run, so it must never be labelled "Healthy".
+  return unreadableFiles > 0 ? Math.min(score, 49) : score;
 }
 
 module.exports = { analyze, healthScore };

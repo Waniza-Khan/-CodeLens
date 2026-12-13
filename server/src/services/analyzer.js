@@ -33,12 +33,22 @@ function analyze(files) {
     // 1. line-level findings from the parser (syntax, undefined, unused, ...)
     for (const f of p.findings) addIssue(p.path, { ...f, category: 'code' });
 
-    // 2. imports that point to files that are not in the project
+    // 2. relative imports that point to files that are not in the project
+    //    With a single file (pasted code) the other files are simply not available, so that is a tip, not an error.
     for (const u of unresolved.get(p.path)) {
+      if (files.length === 1) {
+        addIssue(p.path, {
+          line: u.line, column: 1, severity: 'info', rule: 'unchecked-import', category: 'dependency',
+          title: `Cannot check "${u.specifier}"`,
+          message: 'Only this one file was provided, so CodeLens cannot see the file this import points to.',
+          fix: 'Upload the whole project as a ZIP to check imports between files.'
+        });
+        continue;
+      }
       addIssue(p.path, {
         line: u.line, column: 1, severity: 'error', rule: 'unresolved-import', category: 'dependency',
         title: `Cannot find "${u.specifier}"`,
-        message: `This import points to a file that is not in the project, so the app will fail to load it.`,
+        message: 'This import points to a file that is not in the project, so the app will fail to load it.',
         fix: 'Check the file name and path, or add the missing file.'
       });
     }

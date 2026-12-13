@@ -33,11 +33,19 @@ test('loose equality, var, eval, empty catch and console.log are flagged', () =>
   for (const rule of ['no-var', 'eqeqeq', 'no-eval', 'empty-catch', 'no-console']) assert.ok(rules(r).includes(rule), rule);
 });
 
-test('missing local import becomes an error on the import line', () => {
-  const r = analyze([f('a.js', `import x from './nope';\nexport default x;`)]);
+test('missing local import becomes an error on the import line when several files are provided', () => {
+  const r = analyze([f('a.js', `import x from './nope';\nexport default x;`), f('b.js', 'export const b = 1;')]);
   const i = r.issues.find((x) => x.rule === 'unresolved-import');
   assert.strictEqual(i.line, 1);
   assert.strictEqual(i.severity, 'error');
+});
+
+test('with a single pasted file, unresolved local imports are only a tip', () => {
+  const r = analyze([f('a.js', `import x from './mailer';\nexport default x;`)]);
+  assert.ok(!r.issues.some((x) => x.rule === 'unresolved-import'));
+  const i = r.issues.find((x) => x.rule === 'unchecked-import');
+  assert.strictEqual(i.severity, 'info');
+  assert.strictEqual(i.line, 1);
 });
 
 test('circular dependency issue points at the import line that closes the loop', () => {

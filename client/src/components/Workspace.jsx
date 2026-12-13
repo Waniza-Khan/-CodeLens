@@ -54,7 +54,7 @@ export default function Workspace({ session, aiMode, onClose, onError }) {
       const from = fn ? fn.line : Math.max(1, issue.line - 3);
       const to = fn ? fn.endLine : Math.min(lines.length, issue.line + 3);
       openFile(issue.file, issue.line);
-      setAutoAsk({ path: issue.file, code: lines.slice(from - 1, to).join('\n'), nonce: Date.now() });
+      setAutoAsk({ path: issue.file, code: lines.slice(from - 1, to).join('\n'), problem: `line ${issue.line}: ${issue.title}. ${issue.message}`, nonce: Date.now() });
     }).catch((e) => onError(e.message));
   }
 

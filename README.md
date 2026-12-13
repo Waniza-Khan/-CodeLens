@@ -44,6 +44,8 @@ AI_MODEL=                 # optional, leave empty for the default
 
 Model names change over time. If you see "model was not found", set `AI_MODEL` to a model your key can use. Restart the server after editing `.env`.
 
+**Test your AI connection:** run `npm run ai-check`. It prints your Node version, provider and model, then makes one tiny request and shows the exact reason if it fails.
+
 **Expo fallback:** set `AI_MOCK=true` to run AI in demo mode (simple example answers, no key and no internet). The footer of the site shows whether AI is live, in demo mode or off.
 
 The AI code is in `server/src/services/aiService.js` (one adapter per provider). Settings are read in `server/src/config.js`.
@@ -55,6 +57,7 @@ The AI code is in `server/src/services/aiService.js` (one adapter per provider).
 - **Constellation graph:** each file is a planet. Size = how many files import it. Colour = worst problem in the file. The number on a planet = its problem count. Red dashed orbits = circular dependency. Zoom, pan, drag and click.
 - **Change impact:** pick a file and see the files that import it directly or indirectly.
 - **Health score** out of 100 for the whole project.
+- **Fix all problems with AI:** one button writes a corrected version of the pasted code (or of a file). CodeLens then re-checks the corrected code with its own analyzer and shows before and after counts, so "no errors" is measured, not promised. You can replace your code with it, copy it, or undo.
 - **AI suggestions:** select code, choose clarity / naming / structure, and compare the suggestion beside your original. Nothing is ever changed automatically.
 - **Four ways to add code:** paste (checked live as you type), ZIP, several files, or a screenshot (Ctrl+V works).
 
@@ -86,10 +89,20 @@ These were added for the expo and are outside the proposal's stated scope. If yo
 
 TypeScript projects are still not supported, as the proposal states.
 
+## Troubleshooting
+
+| Message | What to do |
+|---|---|
+| "Could not reach the AI service (ETIMEDOUT / ENOTFOUND ...)" | Your internet works for the browser but Node.js is blocked or slow. Turn off VPN, try another network (a phone hotspot works), pause antivirus HTTPS scanning. Run `npm run ai-check` and read the reason. |
+| "The AI service rejected the API key" | The key is wrong, has spaces, or belongs to another provider. Check `AI_PROVIDER` matches the key. |
+| "The AI model ... was not found" | Set `AI_MODEL` in `server/.env` to a model your key can use. |
+| "quota is used up" | Wait a minute or use another key. |
+| localhost:5000 shows "Not found" | That is the server. Open http://localhost:5173 for the site. |
+
 ## Testing
 
 ```bash
-npm test          # 31 automated tests (parser, graph, cycles, issues, health score, AI adapters, API)
+npm test          # 39 automated tests (parser, graph, cycles, issues, health score, AI adapters, API)
 npm run smoke     # end-to-end check against a RUNNING server and a real MongoDB
 ```
 

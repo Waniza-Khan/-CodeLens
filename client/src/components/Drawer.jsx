@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import CodeViewer from './CodeViewer.jsx';
+import FixPanel from './FixPanel.jsx';
+import { isJsPath } from '../lib/issues.js';
 import { diffLines } from '../lib/diff.js';
 import { FLAG_LABEL } from './Tables.jsx';
 
@@ -30,10 +32,10 @@ export default function Drawer({ session, path, node, issues, activeLine, nonce,
 
   useEffect(() => { closeRef.current && closeRef.current.focus({ preventScroll: true }); }, [path]);
 
-  async function ask(code) {
+  async function ask(code, problem) {
     setAi({ state: 'loading' });
     try {
-      const res = await api.suggest({ code, filePath: path, focus, projectId: session.id });
+      const res = await api.suggest({ code, filePath: path, focus, projectId: session.id, problem });
       setAi({ state: 'done', res, code });
     } catch (e) {
       setAi({ state: 'error', message: e.message });
@@ -42,7 +44,7 @@ export default function Drawer({ session, path, node, issues, activeLine, nonce,
 
   // "Fix with AI" on an issue card pre-fills the selection and asks straight away
   useEffect(() => {
-    if (autoAsk && autoAsk.path === path && autoAsk.code) { setSelection(autoAsk.code); ask(autoAsk.code); }
+    if (autoAsk && autoAsk.path === path && autoAsk.code) { setSelection(autoAsk.code); ask(autoAsk.code, autoAsk.problem); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAsk && autoAsk.nonce]);
 
@@ -92,8 +94,16 @@ export default function Drawer({ session, path, node, issues, activeLine, nonce,
         {source != null && <CodeViewer content={source} issues={issues} activeLine={activeLine} nonce={nonce} onSelectText={setSelection} />}
       </section>
 
+      {source != null && isJsPath(path) && issues.length > 0 && (
+        <section className="ai-box">
+          <h3>Fix the whole file</h3>
+          <p className="muted small">The AI writes a corrected version and CodeLens re-checks it. Your project files are never changed.</p>
+          <FixPanel key={path} code={source} filename={path} aiMode={aiMode} />
+        </section>
+      )}
+
       <section className="ai-box">
-        <h3>AI suggestion</h3>
+        <h3>AI suggestion for selected code</h3>
         {aiMode === 'off' && <p className="note">AI is not set up. Add <code>AI_API_KEY</code> to <code>server/.env</code> and restart the server. Static checks above work without it.</p>}
         {aiMode === 'demo' && <p className="note">Demo mode: answers are simple examples, not real AI.</p>}
         <div className="row">

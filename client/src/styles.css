@@ -337,6 +337,21 @@ tr.selected td { background: rgba(255, 122, 198, 0.12); }
 .suggestion { display: grid; gap: 10px; margin-top: 12px; }
 .explain { margin: 0; }
 
+/* fix panel */
+.fixpanel { display: grid; gap: 10px; margin-bottom: 14px; }
+.fix-result { display: grid; gap: 10px; }
+.fix-verdict { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; font-size: 0.9rem; border: 1px solid var(--line); }
+.fix-verdict.good { background: rgba(94, 230, 176, 0.1); border-color: rgba(94, 230, 176, 0.55); }
+.fix-verdict.part { background: rgba(255, 180, 84, 0.1); border-color: rgba(255, 180, 84, 0.55); }
+.fix-verdict strong { font-size: 1rem; }
+.fix-verdict em { color: var(--ink-2); font-style: normal; font-size: 0.8rem; }
+.remaining { margin: 0; padding-left: 18px; font-size: 0.88rem; color: #ffd08a; }
+.fix-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* the paste panel is narrow, so stack the two versions */
+.fixpanel .diff { grid-template-columns: 1fr; }
+.fixpanel .diff-col pre { max-height: 220px; }
+
 /* footer */
 .footer { padding: 70px var(--pad) 50px; text-align: center; display: grid; justify-items: center; gap: 4px; border-top: 1px solid var(--line); margin-top: 60px; background: linear-gradient(transparent, rgba(11, 6, 32, 0.8)); }
 .foot-brand { display: flex; gap: 10px; align-items: center; font: 800 1.3rem var(--display); }

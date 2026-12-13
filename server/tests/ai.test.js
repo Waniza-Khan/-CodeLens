@@ -127,3 +127,65 @@ test('HTTP: built-in demo project needs no database and has a mix of issue types
   for (const r of ['syntax', 'no-undef', 'circular-dependency', 'complexity', 'eqeqeq', 'unused-import']) assert.ok(rulesSeen.has(r), `demo should show ${r}`);
   assert.ok(j.files.length >= 9);
 });
+
+/* ---------- Fix everything: the AI proposes, CodeLens verifies ---------- */
+const BROKEN = `var total = 0;\nfunction add(items) {\n  for (var i = 0; i < items.length; i++) {\n    if (items[i].price == null) continue;\n    total += items[i].price * quantity;\n  }\n  return total;\n}\nexport { add };\n`;
+const FIXED = `let total = 0;\nfunction add(items, quantity = 1) {\n  for (let i = 0; i < items.length; i++) {\n    if (items[i].price === null) continue;\n    total += items[i].price * quantity;\n  }\n  return total;\n}\nexport { add };\n`;
+
+test('fix: AI answer is re-checked by CodeLens and the after-counts come from the analyzer', async () => {
+  let calls = 0;
+  const { server, url } = await fakeProvider(() => { calls++; return { json: { content: [{ text: JSON.stringify({ fixedCode: FIXED, explanation: 'Added a quantity parameter with default 1.' }) }] } }; });
+  const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: BROKEN }));
+  server.close();
+  assert.strictEqual(calls, 1);
+  assert.ok(out.before.error >= 1, 'before had an error');
+  assert.strictEqual(out.after.error, 0);
+  assert.strictEqual(out.after.warning, 0);
+  assert.strictEqual(out.rounds, 1);
+  assert.strictEqual(out.changed, true);
+});
+
+test('fix: if the first answer still has problems, CodeLens asks once more with what remains', async () => {
+  const bodies = [];
+  const replies = [BROKEN.replace('var total', 'let total'), FIXED];
+  const { server, url } = await fakeProvider((req, body) => { bodies.push(JSON.stringify(body)); return { json: { content: [{ text: JSON.stringify({ fixedCode: replies[bodies.length - 1], explanation: 'round ' + bodies.length }) }] } }; });
+  const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: BROKEN }));
+  server.close();
+  assert.strictEqual(out.rounds, 2);
+  assert.strictEqual(out.after.error, 0);
+  assert.ok(/quantity/.test(bodies[1]), 'second request lists the remaining problem');
+});
+
+test('fix: clean code makes no AI call at all', async () => {
+  let calls = 0;
+  const { server, url } = await fakeProvider(() => { calls++; return { json: {} }; });
+  const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: FIXED }));
+  server.close();
+  assert.strictEqual(calls, 0);
+  assert.strictEqual(out.changed, false);
+});
+
+test('fix: demo mode returns a verified result and is marked as mock', async () => {
+  const out = await withAi({ key: '', mock: true }, () => ai.fixCode({ code: 'var a = 1;\nif (a == 2) {}\nexport { a };' }));
+  assert.strictEqual(out.mock, true);
+  assert.ok(out.after.warning + out.after.info < out.before.warning + out.before.info);
+});
+
+test('network failure message includes the technical reason', async () => {
+  await assert.rejects(
+    withAi({ provider: 'anthropic', url: 'http://127.0.0.1:59999', key: 'k', mock: false }, () => ai.suggestImprovement({ code: 'x' })),
+    (e) => e.status === 502 && /ECONNREFUSED/.test(e.message)
+  );
+});
+
+test('HTTP: /api/ai/fix works in demo mode', async () => {
+  const server = app.listen(0);
+  const saved = { ...config.ai };
+  Object.assign(config.ai, { key: '', mock: true });
+  const r = await fetch(`http://127.0.0.1:${server.address().port}/api/ai/fix`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: 'var a = 1;\nexport { a };' }) });
+  Object.assign(config.ai, saved);
+  server.close();
+  const j = await r.json();
+  assert.strictEqual(r.status, 200);
+  assert.ok(j.fixedCode.includes('const a'));
+});

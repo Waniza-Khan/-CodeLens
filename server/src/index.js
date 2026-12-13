@@ -1,3 +1,10 @@
+// CodeLens needs the built-in fetch (Node 18+). Prefer IPv4 first: it avoids connection timeouts on some home and campus networks.
+if (parseInt(process.versions.node.split('.')[0], 10) < 18) {
+  console.error(`CodeLens needs Node.js 18 or newer. You are running ${process.version}. Install the LTS version from nodejs.org.`);
+  process.exit(1);
+}
+try { require('dns').setDefaultResultOrder('ipv4first'); } catch (_) { /* older Node */ }
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');

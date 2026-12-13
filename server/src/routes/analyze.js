@@ -101,14 +101,23 @@ router.post('/analyze/image', uploadImage.single('image'), async (req, res, next
 /** POST /api/ai/suggest { code, filePath?, focus?, projectId? } — advisory suggestion for selected code. */
 router.post('/ai/suggest', express.json({ limit: '100kb' }), async (req, res, next) => {
   try {
-    const { code, filePath, focus, projectId } = req.body || {};
-    const out = await ai.suggestImprovement({ code, filePath, focus });
+    const { code, filePath, focus, projectId, problem } = req.body || {};
+    const out = await ai.suggestImprovement({ code, filePath, focus, problem });
     let id = null;
     if (projectId && mongoose.isValidObjectId(projectId) && (await Project.exists({ _id: projectId }))) {
       const saved = await Suggestion.create({ project: projectId, filePath, originalCode: code, focus, ...out });
       id = saved._id;
     }
     res.status(201).json({ id, filePath, originalCode: code, ...out });
+  } catch (e) { next(e); }
+});
+
+
+/** POST /api/ai/fix { code, filename? } — corrected version of the whole file, re-checked by CodeLens. Never changes stored files. */
+router.post('/ai/fix', express.json({ limit: '100kb' }), async (req, res, next) => {
+  try {
+    const { code, filename } = req.body || {};
+    res.json(await ai.fixCode({ code, filename }));
   } catch (e) { next(e); }
 });
 

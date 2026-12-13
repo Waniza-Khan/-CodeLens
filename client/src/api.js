@@ -41,5 +41,6 @@ export const api = {
   file: (id, path) => request(`/projects/${id}/file?path=${encodeURIComponent(path)}`),
   impact: (id, path) => request(`/projects/${id}/impact?path=${encodeURIComponent(path)}`),
   suggest: (payload) => request('/ai/suggest', json(payload)),
-  review: (payload) => request('/ai/review', json(payload))
+  review: (payload) => request('/ai/review', json(payload)),
+  fix: (payload) => request('/ai/fix', json(payload))
 };

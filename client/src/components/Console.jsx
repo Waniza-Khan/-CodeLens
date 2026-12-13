@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import Editor from './Editor.jsx';
 import IssueList from './IssueList.jsx';
 import HealthRing from './HealthRing.jsx';
+import FixPanel from './FixPanel.jsx';
 import { SAMPLE_BROKEN, plural } from '../lib/issues.js';
 
 const TABS = [['paste', 'Paste code'], ['zip', 'Upload ZIP'], ['files', 'Upload files'], ['image', 'Screenshot']];
@@ -15,6 +16,7 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [undoCode, setUndoCode] = useState(null);
   const seq = useRef(0);
 
   // Live check while typing (debounced; stale answers are ignored)
@@ -104,7 +106,8 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
                 <span className="muted small">JavaScript or JSX. Checked as you type.</span>
                 <span className="spacer" />
                 <button className="btn tiny ghost" onClick={() => setCode(SAMPLE_BROKEN)}>Load an example with errors</button>
-                {code && <button className="btn tiny ghost" onClick={() => { setCode(''); setNotice(''); }}>Clear</button>}
+                {undoCode != null && <button className="btn tiny ghost" onClick={() => { setCode(undoCode); setUndoCode(null); setNotice(''); }}>Undo the AI fix</button>}
+                {code && <button className="btn tiny ghost" onClick={() => { setCode(''); setNotice(''); setUndoCode(null); }}>Clear</button>}
               </div>
               <Editor value={code} onChange={setCode} issues={data ? data.issues : []} placeholder={'Paste your code here, for example:\n\nfunction add(a, b) {\n  return a + c;\n}'} />
             </div>
@@ -121,6 +124,8 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
                       <button className="btn tiny primary" onClick={() => onOpenEphemeral({ ...data, name: 'Pasted code' })}>Open full report</button>
                     </div>
                   </div>
+                  {data.issues.length > 0 && <FixPanel key={code} code={code} filename="pasted-code.js" aiMode={aiMode}
+                    onReplace={(fixed) => { setUndoCode(code); setCode(fixed); setNotice('Your code was replaced with the AI fix. The results on the right are the new check. Use "Undo the AI fix" to go back.'); }} />}
                   <IssueList issues={data.issues} compact={false} onOpen={() => {}} emptyText="No problems found in this code." />
                 </>
               )}

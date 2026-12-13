@@ -10,7 +10,8 @@
     "client": "npm --prefix client run dev",
     "test": "npm --prefix server test",
     "smoke": "npm --prefix server run smoke",
-    "build": "npm --prefix client run build"
+    "build": "npm --prefix client run build",
+    "ai-check": "npm --prefix server run ai-check"
   },
   "devDependencies": {
     "concurrently": "^9.0.1"

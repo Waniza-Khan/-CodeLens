@@ -37,6 +37,6 @@ module.exports = {
     model: process.env.AI_MODEL || defaults.model,
     mock: bool(process.env.AI_MOCK), // demo mode: canned answers, no key needed
     maxCodeChars: 60000,
-    timeoutMs: num(process.env.AI_TIMEOUT_MS, 120000)
+    timeoutMs: num(process.env.AI_TIMEOUT_MS, process.env.VERCEL ? 55000 : 120000)
   }
 };

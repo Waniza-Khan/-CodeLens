@@ -24,7 +24,8 @@ function buildRequest({ prompt, image, maxTokens = 2048 }) {
       url,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
       body: { model, max_tokens: maxTokens, messages: [{ role: 'user', content }] },
-      read: (d) => (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || ''
+      read: (d) => (d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '',
+      cut: (d) => !!(d.choices && d.choices[0] && d.choices[0].finish_reason === 'length')
     };
   }
 
@@ -36,6 +37,7 @@ function buildRequest({ prompt, image, maxTokens = 2048 }) {
       url: endpoint,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: { contents: [{ role: 'user', parts }], generationConfig: { maxOutputTokens: maxTokens } },
+      cut: (d) => !!(d.candidates && d.candidates[0] && d.candidates[0].finishReason === 'MAX_TOKENS'),
       read: (d) => ((d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || []).map((p) => p.text || '').join('')
     };
   }
@@ -48,7 +50,8 @@ function buildRequest({ prompt, image, maxTokens = 2048 }) {
     url,
     headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
     body: { model, max_tokens: maxTokens, messages: [{ role: 'user', content }] },
-    read: (d) => (d.content || []).map((c) => c.text || '').join('')
+    read: (d) => (d.content || []).map((c) => c.text || '').join(''),
+    cut: (d) => d.stop_reason === 'max_tokens'
   };
 }
 
@@ -72,7 +75,9 @@ function explainNetworkError(e) {
   return `Could not reach the AI service (${code}). ${hints[code] || 'Run "npm run ai-check" for a detailed test.'}`;
 }
 
-async function callModel({ prompt, image, maxTokens }) {
+async function callModel(opts) { return (await callModelFull(opts)).text; }
+
+async function callModelFull({ prompt, image, maxTokens }) {
   if (!config.ai.key) {
     throw httpError(503, 'AI is not set up yet. Add AI_API_KEY to server/.env (or set AI_MOCK=true for demo mode), then restart the server.');
   }
@@ -94,7 +99,7 @@ async function callModel({ prompt, image, maxTokens }) {
   if (res.status === 404) throw httpError(502, `The AI model "${config.ai.model}" was not found. Set AI_MODEL in server/.env to a model your key can use.`);
   if (!res.ok) throw httpError(502, `The AI service returned an error (${res.status}).`);
   const data = await res.json().catch(() => ({}));
-  return String(req.read(data) || '').trim();
+  return { text: String(req.read(data) || '').trim(), truncated: !!(req.cut && req.cut(data)) };
 }
 
 /* ------------------------------------------------------------------ */
@@ -208,48 +213,130 @@ function describe(issues) {
   return issues.slice(0, 40).map((i) => `- line ${i.line}: ${i.title}. ${i.message}`).join('\n');
 }
 
+/* ---- Full-file fix: never return a partial or shortened file ---- */
+
+const MAX_OUT = { anthropic: 16000, openai: 16000, gemini: 8192 };
+const ELISION = /(?:\/\/|\/\*|#|\{\s*\/\*)\s*(?:\.{3}|…|rest of|remaining|the rest|same as (?:before|above)|unchanged|existing (?:code|logic)|omitted|keep (?:the )?(?:existing|original)|code (?:here|continues)|other (?:code|functions|methods))[^\n]*/i;
+
+/** Names of functions/classes declared in the code, used to prove the AI did not delete any of them. */
+function declaredNames(code) {
+  const names = new Set();
+  const add = (re) => { let m; while ((m = re.exec(code))) names.add(m[1]); };
+  add(/\b(?:function\*?|class)\s+([A-Za-z_$][\w$]*)/g);
+  add(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/g);
+  return names;
+}
+
+/** Returns a reason if the corrected file looks cut short or has lost code, otherwise ''. */
+function lostCode(original, fixed) {
+  if (ELISION.test(fixed) && !ELISION.test(original)) return 'it contains a placeholder comment such as "rest of the code" instead of real code';
+  const missing = [...declaredNames(original)].filter((n) => !declaredNames(fixed).has(n));
+  if (missing.length) return `these functions or classes disappeared: ${missing.slice(0, 5).join(', ')}`;
+  const o = original.split('\n').filter((l) => l.trim()).length;
+  const f = fixed.split('\n').filter((l) => l.trim()).length;
+  if (o >= 12 && f < o * 0.6) return `it has only ${f} lines of code while your file has ${o}`;
+  return '';
+}
+
+/** Reads the model answer. Accepts the marker format and, as a fallback, JSON or one fenced block. */
+function parseFixReply(raw) {
+  const text = String(raw || '');
+  const a = text.indexOf('---CODE---');
+  if (a !== -1) {
+    const rest = text.slice(a + '---CODE---'.length).replace(/^\r?\n/, '');
+    const b = rest.lastIndexOf('---END---');
+    if (b === -1) return { incomplete: true };
+    const exp = text.slice(0, a).replace(/---EXPLANATION---/, '').trim();
+    return { code: stripFence(rest.slice(0, b).trim()), explanation: exp };
+  }
+  const obj = parseJson(text);
+  if (obj && typeof obj.fixedCode === 'string') return { code: obj.fixedCode, explanation: String(obj.explanation || '') };
+  const fence = text.match(/```[a-zA-Z]*\r?\n([\s\S]*?)\r?\n```/);
+  if (fence) return { code: fence[1], explanation: text.replace(fence[0], '').trim() };
+  return { incomplete: true };
+}
+
+const score = (c) => c.error * 100 + c.warning * 10 + c.info;
+
 async function fixCode({ code, filename = 'code.js' }) {
   checkCode(code);
   const name = /\.(jsx?|mjs|cjs)$/i.test(filename) ? filename : 'code.js';
   const first = analyze([{ path: name, content: code }]);
   const before = countsOf(first);
   const todo = fixable(first);
-  if (!todo.length) {
-    return { fixedCode: code, explanation: 'No problems were found, so nothing needed fixing.', before, after: before, remaining: [], rounds: 0, changed: false, mock: !!config.ai.mock };
-  }
 
   if (config.ai.mock) {
+    if (!todo.length) {
+      return { fixedCode: code, explanation: 'No problems were found, so nothing needed fixing.', before, after: before, remaining: [], rounds: 0, changed: false, mock: true };
+    }
     const out = mockSuggest(code, 'all');
     const r = analyze([{ path: name, content: out.suggestedCode }]);
     return { fixedCode: out.suggestedCode, explanation: out.explanation, before, after: countsOf(r), remaining: fixable(r).slice(0, 10), rounds: 1, changed: out.suggestedCode !== code, mock: true };
   }
 
+  const maxTokens = Math.min(MAX_OUT[config.ai.provider] || 8192, Math.max(4096, Math.ceil(code.length / 2.2) + 2500));
+  let best = { code, explanation: '', result: first, issues: todo };
   let current = code;
   let issues = todo;
-  let explanation = '';
   let result = first;
   let rounds = 0;
-  for (; rounds < 2 && issues.length;) {
+  let warning = '';
+
+  for (let attempt = 0; attempt < 4 && rounds < 3; attempt++) {
+    // Round 1 also hunts for logic bugs the static checker cannot see. Later rounds fix what is still reported.
+    const first1 = rounds === 0;
     rounds++;
     const prompt = [
-      'You are a careful JavaScript engineer. Fix every problem listed below in the code.',
-      'Return the COMPLETE corrected file, not a fragment. Keep behaviour and structure otherwise unchanged. Do not add dependencies and do not remove features.',
-      'If a variable is undefined and its meaning is unclear, declare it in the most sensible minimal way (for example a function parameter with a default value) and say so in the explanation.',
+      'You are a senior JavaScript engineer doing a careful bug-fix pass.',
+      'Fix EVERY problem: the ones listed below, and also any other bug you find yourself: syntax errors, undefined or misspelled variables, wrong conditions, wrong operators, off-by-one mistakes, missing return, missing await, wrong variable used, infinite loops, null or undefined access, wrong math, unhandled promise errors, and any other logic mistake.',
+      'Return the ENTIRE corrected file from the first line to the last line. Never shorten it. Never write comments like "rest of code", "unchanged" or "...". Every function, class, import and export that exists now must still exist in your answer.',
+      'Keep the original behaviour, structure, names and formatting wherever they are not wrong. Do not add dependencies. Do not remove features.',
+      'If a variable is undefined and its meaning is unclear, declare it in the most sensible minimal way and say so in the explanation.',
       'Imports that point to other project files are fine; leave them.',
+      first1 && !issues.length ? 'The static checker found nothing, so read the logic carefully. If you really find no bug, return the file exactly as it is.' : '',
       UNTRUSTED,
-      'Reply with ONLY valid JSON: {"fixedCode": string, "explanation": string}. The explanation is 2-5 short sentences and mentions any assumption you made.',
-      '', 'Problems:', describe(issues), '', '```js', current, '```'
-    ].join('\n');
-    const raw = await callModel({ prompt, maxTokens: 4096 });
-    const obj = parseJson(raw);
-    const fixed = obj && typeof obj.fixedCode === 'string' ? obj.fixedCode : stripFence(raw);
-    if (!fixed.trim()) break;
-    current = fixed;
-    explanation = obj && obj.explanation ? String(obj.explanation) : explanation || 'The model returned corrected code without an explanation.';
+      'Reply in exactly this format and nothing else:',
+      '---EXPLANATION---',
+      '2 to 6 short lines. Say what was wrong and where (line numbers) and what you changed, and name any assumption.',
+      '---CODE---',
+      '(the complete corrected file, plain text, no markdown fence)',
+      '---END---',
+      '', 'Problems found by the checker:', issues.length ? describe(issues) : '(none)', '', 'File:', '---FILE---', current, '---ENDFILE---'
+    ].filter((l) => l !== '').join('\n');
+
+    const { text, truncated } = await callModelFull({ prompt, maxTokens });
+    const parsed = truncated ? { incomplete: true } : parseFixReply(text);
+    if (parsed.incomplete || !String(parsed.code || '').trim()) {
+      warning = 'The AI answer was cut off before the end of the file, so it was not used.';
+      rounds--; // does not count as a round; try once more
+      if (attempt >= 1) break;
+      continue;
+    }
+    const why = lostCode(current, parsed.code);
+    if (why) {
+      warning = `The AI left out part of your code (${why}), so that answer was not used.`;
+      rounds--;
+      if (attempt >= 1) break;
+      continue;
+    }
+    warning = '';
+    current = parsed.code.replace(/\s+$/, '') + (code.endsWith('\n') ? '\n' : '');
     result = analyze([{ path: name, content: current }]);
     issues = fixable(result);
+    if (score(countsOf(result)) <= score(countsOf(best.result)) || best.code === code) {
+      best = { code: current, explanation: parsed.explanation || 'The model returned corrected code without an explanation.', result, issues };
+    }
+    if (!issues.length) break;
   }
-  return { fixedCode: current, explanation, before, after: countsOf(result), remaining: issues.slice(0, 10), rounds, changed: current !== code, mock: false };
+
+  if (best.code === code && warning) {
+    const e = httpError(502, `${warning} Try again, or select a smaller part of the code.`);
+    throw e;
+  }
+  return {
+    fixedCode: best.code, explanation: best.explanation || 'No bugs were found, so the code was left as it is.',
+    before, after: countsOf(best.result), remaining: best.issues.slice(0, 10), rounds, changed: best.code !== code, mock: false
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -286,4 +373,4 @@ const MOCK_IMAGE_CODE = `function total(items) {
 }
 `;
 
-module.exports = { fixCode, suggestImprovement, reviewCode, extractCodeFromImage, parseSuggestion, parseJson, buildRequest, callModel };
+module.exports = { fixCode, suggestImprovement, reviewCode, extractCodeFromImage, parseSuggestion, parseJson, buildRequest, callModel, callModelFull, parseFixReply, lostCode };

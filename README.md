@@ -125,3 +125,7 @@ sample/   demo-project.zip for uploads
 - Only `.js`, `.jsx`, `.mjs`, `.cjs` get static analysis. Dependencies built at runtime or through custom path aliases are not detected, so impact analysis is an estimate.
 - A file with a syntax error cannot be read further, so its other checks are skipped until the syntax is fixed.
 - Upload limits (ZIP 25 MB, single file 1 MB, image 5 MB, 2000 files) can be changed in `server/.env`.
+
+## AI fix: how the full file is kept
+
+"Fix all problems with AI" asks the model for the whole file between plain markers (no JSON escaping), gives it a large output budget based on file size, and rejects any answer that was cut off, contains a "rest of code" placeholder, or lost a function or class. CodeLens then re-checks the corrected file with its own analyzer. Even when the checker finds nothing, the AI still reads the code for logic bugs. A success (no problems, or a verified fix) shows confetti.

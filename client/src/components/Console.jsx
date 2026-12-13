@@ -4,6 +4,7 @@ import Editor from './Editor.jsx';
 import IssueList from './IssueList.jsx';
 import HealthRing from './HealthRing.jsx';
 import FixPanel from './FixPanel.jsx';
+import { confetti } from '../lib/confetti.js';
 import { SAMPLE_BROKEN, plural } from '../lib/issues.js';
 
 const TABS = [['paste', 'Paste code'], ['zip', 'Upload ZIP'], ['files', 'Upload files'], ['image', 'Screenshot']];
@@ -81,6 +82,13 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
   }, [doImage]);
 
   const data = live && live.data;
+  const celebrated = useRef('');
+  useEffect(() => {
+    // Success moment: the checked code has no problems at all. Once per distinct code.
+    if (!data || checking || !code.trim() || data.issues.length > 0 || celebrated.current === code) return undefined;
+    const t = setTimeout(() => { celebrated.current = code; confetti(); }, 700); // waits so a result for older text never celebrates
+    return () => clearTimeout(t);
+  }, [data, checking, code]);
 
   return (
     <section className="console" id="console" aria-labelledby="console-h">
@@ -124,7 +132,7 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
                       <button className="btn tiny primary" onClick={() => onOpenEphemeral({ ...data, name: 'Pasted code' })}>Open full report</button>
                     </div>
                   </div>
-                  {data.issues.length > 0 && <FixPanel key={code} code={code} filename="pasted-code.js" aiMode={aiMode}
+                  {code.trim() && <FixPanel key={code} hasIssues={data.issues.length > 0} code={code} filename="pasted-code.js" aiMode={aiMode}
                     onReplace={(fixed) => { setUndoCode(code); setCode(fixed); setNotice('Your code was replaced with the AI fix. The results on the right are the new check. Use "Undo the AI fix" to go back.'); }} />}
                   <IssueList issues={data.issues} compact={false} onOpen={() => {}} emptyText="No problems found in this code." />
                 </>

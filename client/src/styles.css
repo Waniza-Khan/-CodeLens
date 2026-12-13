@@ -394,3 +394,9 @@ tr.selected td { background: rgba(255, 122, 198, 0.12); }
   .step-texts { min-height: 0; }
   .comet, .scroll-cue { display: none; }
 }
+
+/* Complete corrected code + copy */
+.fullcode { display: grid; gap: 8px; }
+.fullcode-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fullcode-head h4 { margin: 0; font-size: 0.95rem; }
+.fullcode-body { margin: 0; padding: 12px; background: #0d0628; border: 1px solid var(--line); border-radius: 10px; overflow: auto; max-height: 340px; font-size: 0.78rem; line-height: 1.55; white-space: pre; user-select: all; }

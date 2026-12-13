@@ -156,13 +156,56 @@ test('fix: if the first answer still has problems, CodeLens asks once more with 
   assert.ok(/quantity/.test(bodies[1]), 'second request lists the remaining problem');
 });
 
-test('fix: clean code makes no AI call at all', async () => {
+test('fix: clean code still gets a logic review; an unchanged answer means no bug was found', async () => {
   let calls = 0;
-  const { server, url } = await fakeProvider(() => { calls++; return { json: {} }; });
+  const { server, url } = await fakeProvider(() => { calls++; return { json: { content: [{ text: `---EXPLANATION---\nNo bugs found.\n---CODE---\n${FIXED}---END---` }] } }; });
   const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: FIXED }));
   server.close();
-  assert.strictEqual(calls, 0);
+  assert.strictEqual(calls, 1);
   assert.strictEqual(out.changed, false);
+  assert.strictEqual(out.after.error, 0);
+});
+
+const markerReply = (code, exp = 'Fixed it.') => ({ json: { content: [{ text: `---EXPLANATION---\n${exp}\n---CODE---\n${code}---END---` }] } });
+
+test('fix: marker format keeps the complete file exactly, including quotes, backticks and braces', async () => {
+  const tricky = FIXED.replace('return total;', 'return `${total}` && total; // "quoted" \\n');
+  const { server, url } = await fakeProvider(() => markerReply(tricky));
+  const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: BROKEN }));
+  server.close();
+  assert.strictEqual(out.fixedCode, tricky);
+});
+
+test('fix: an answer cut off by the token limit is never shown as the fixed file', async () => {
+  const { server, url } = await fakeProvider(() => ({ json: { stop_reason: 'max_tokens', content: [{ text: '---EXPLANATION---\nx\n---CODE---\nlet total = 0;\nfunction add(items' }] } }));
+  await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, async () => {
+    await assert.rejects(() => ai.fixCode({ code: BROKEN }), /cut off/);
+  });
+  server.close();
+});
+
+test('fix: an answer that drops a function or uses a "rest of code" placeholder is rejected', async () => {
+  const big = Array.from({ length: 6 }, (_, i) => `function f${i}(a) {\n  return a + ${i} + missing${i};\n}`).join('\n') + '\nexport { f0 };\n';
+  const dropped = big.replace(/function f3[\s\S]*?\n}\n/, '').replace(/missing\d/g, '0');
+  assert.ok(ai.lostCode(big, dropped), 'dropped function detected');
+  assert.ok(ai.lostCode(big, big.replace('function f2', '// ... rest of the code unchanged\nfunction f2')), 'placeholder detected');
+  assert.strictEqual(ai.lostCode(big, big.replace(/missing\d/g, '0')), '');
+  const { server, url } = await fakeProvider(() => markerReply(dropped));
+  await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, async () => {
+    await assert.rejects(() => ai.fixCode({ code: big }), /left out part of your code/);
+  });
+  server.close();
+});
+
+test('fix: a long file gets a large output budget', async () => {
+  const bodies = [];
+  const long = Array.from({ length: 300 }, (_, i) => `function g${i}(a) { return a + ${i}; }`).join('\n') + '\nconst z = undefinedThing;\nexport { g0, z };\n';
+  const { server, url } = await fakeProvider((req, body) => { bodies.push(body); return markerReply(long.replace('undefinedThing', '1')); });
+  const out = await withAi({ provider: 'anthropic', url, key: 'k', mock: false }, () => ai.fixCode({ code: long }));
+  server.close();
+  assert.ok(bodies[0].max_tokens > 4096, 'budget scales with file size: ' + bodies[0].max_tokens);
+  assert.ok(out.fixedCode.includes('function g299'));
+  assert.strictEqual(out.after.error, 0);
 });
 
 test('fix: demo mode returns a verified result and is marked as mock', async () => {

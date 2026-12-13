@@ -1,0 +1,26 @@
+{
+  "name": "codelens-server",
+  "version": "1.0.0",
+  "description": "CodeLens back end: dependency analysis, metrics, impact analysis and AI suggestions for JavaScript projects",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test tests/*.test.js",
+    "smoke": "node smoke.js",
+    "ai-check": "node ai-check.js"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.25.0",
+    "@babel/traverse": "^7.25.0",
+    "adm-zip": "^0.5.16",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "globals": "^13.24.0",
+    "helmet": "^7.1.0",
+    "mongoose": "^8.7.0",
+    "multer": "^1.4.5-lts.1"
+  }
+}

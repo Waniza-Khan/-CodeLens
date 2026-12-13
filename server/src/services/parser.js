@@ -1,6 +1,7 @@
 const parser = require('@babel/parser');
 const traverse = require('@babel/traverse').default;
 const globals = require('globals');
+const { lint } = require('./lint');
 
 const KNOWN_GLOBALS = new Set([
   ...Object.keys(globals.builtin),
@@ -118,6 +119,14 @@ function parseFile(content) {
             'Debug output is usually not wanted in finished code.', 'Remove it or use a proper logger.');
         }
       },
+      JSXAttribute(p) {
+        const { name, value } = p.node;
+        const e = value && value.expression;
+        if (/^on[A-Z]/.test(String(name.name)) && e && e.type === 'CallExpression' && /^set[A-Z]/.test(e.callee.name || '') && p.scope.hasBinding(e.callee.name)) {
+          finding(e, 'error', 'no-setstate-in-render', 'State setter called during render',
+            'This runs on every render instead of on the event, which can loop forever.', 'Wrap it in a function: () => ...');
+        }
+      },
       DebuggerStatement(p) {
         finding(p.node, 'warning', 'no-debugger', 'debugger statement', 'A debugger statement pauses execution in developer tools.', 'Remove it before sharing the code.');
       },
@@ -174,6 +183,8 @@ function parseFile(content) {
     // Traversal problems must never crash an analysis
     result.findings.push({ line: 1, column: 1, severity: 'info', rule: 'analysis', title: 'Partial analysis', message: `Some checks were skipped: ${e.message}`, fix: '' });
   }
+
+  result.findings.push(...lint(content));
 
   result.complexity = fileComplexity;
   result.functions = [...fnCounters.values()];

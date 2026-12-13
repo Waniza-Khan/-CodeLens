@@ -74,7 +74,6 @@ export default function Hero({ onDemo, demoBusy }) {
         <p className="hero-sub">Find errors by line number, see how your files depend on each other, and know what a change could break before you make it.</p>
         <div className="hero-actions">
           <button className="btn primary" onClick={() => scrollToTarget('#console')}>Check my code</button>
-          <button className="btn ghost" onClick={onDemo} disabled={demoBusy}>{demoBusy ? 'Loading demo…' : 'Try the demo project'}</button>
         </div>
 
         <div className="code-card" data-depth="0.6" role="img" aria-label="Example: line 2 flagged because itemTotal is not defined">

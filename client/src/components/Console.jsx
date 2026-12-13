@@ -101,7 +101,6 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
         <div className="tabs" role="tablist" aria-label="Ways to add code">
           {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setError(''); }}>{l}</button>)}
           <span className="spacer" />
-          <button className="btn small ghost" onClick={onDemo} disabled={demoBusy}>{demoBusy ? 'Loading…' : 'Try the demo project'}</button>
         </div>
 
         {error && <p className="error" role="alert">{error}</p>}

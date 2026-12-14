@@ -35,12 +35,14 @@ export default function IssueList({ issues, onOpen, onAskAi, aiReady, compact = 
       <ul className="issue-list">
         {shown.map((i) => (
           <li key={i.id} className={`issue sev-${i.severity}`}>
-            <button className="issue-main" onClick={() => onOpen(i)}>
-              <span className="sev-tag"><i className={`sev ${i.severity}`} />{SEV_LABEL[i.severity]}{i.category === 'ai' && <em>AI</em>}</span>
-              <strong>{i.title}</strong>
-              <span className="where mono">{i.file}:{i.line}</span>
+            <button className="issue-main" onClick={() => onOpen(i)} title={`${i.title}\n${i.message}${i.fix ? `\nTry: ${i.fix}` : ''}`}>
+              <span className="issue-top">
+                <span className="sev-tag"><i className={`sev ${i.severity}`} />{SEV_LABEL[i.severity]}{i.category === 'ai' && <em>AI</em>}</span>
+                <strong>{i.title}</strong>
+                <span className="where mono">{i.file}:{i.line}</span>
+              </span>
               {!compact && <span className="why">{i.message}</span>}
-              {!compact && i.fix && <span className="fix"><b>Try:</b> {i.fix}</span>}
+              {!compact && <span className="fix">{i.fix ? <><b>Try:</b> {i.fix}</> : ' '}</span>}
             </button>
             {onAskAi && aiReady && i.rule !== 'syntax' && i.category !== 'ai' && (
               <button className="btn tiny ghost" onClick={() => onAskAi(i)}>Fix with AI</button>

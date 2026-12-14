@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { confetti } from '../lib/confetti.js';
+import React, { useState } from 'react';
 import { api } from '../api.js';
 import { diffLines } from '../lib/diff.js';
 import { plural } from '../lib/issues.js';
@@ -26,7 +25,6 @@ export default function FixPanel({ code, filename, aiMode, onReplace, hasIssues 
   const clean = res && res.remaining.length === 0;
   let diff = null;
   if (res && res.changed && showDiff) diff = diffLines(code, res.fixedCode);
-  useEffect(() => { if (res && res.changed && clean) confetti(); }, [res]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function copyAll() {
     try { await navigator.clipboard.writeText(res.fixedCode); }

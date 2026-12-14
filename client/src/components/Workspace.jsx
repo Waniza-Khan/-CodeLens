@@ -33,7 +33,7 @@ export default function Workspace({ session, aiMode, onClose, onError }) {
   useEffect(() => {
     if (prefersReducedMotion()) return undefined;
     const ctx = gsap.context(() => {
-      gsap.from('.ws-stat', { opacity: 0, y: 24, duration: 0.7, stagger: 0.08, ease: 'power3.out' });
+      gsap.from('.ws-stat', { opacity: 0, y: 12, duration: 0.5, stagger: 0.05, ease: 'power3.out', clearProps: 'transform,opacity' });
     }, root);
     return () => ctx.revert();
   }, [session]);

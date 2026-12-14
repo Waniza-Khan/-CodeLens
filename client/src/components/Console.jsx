@@ -84,8 +84,8 @@ export default function Console({ onOpenSaved, onOpenEphemeral, aiMode, recent, 
   const data = live && live.data;
   const celebrated = useRef('');
   useEffect(() => {
-    // Success moment: the checked code has no problems at all. Once per distinct code.
-    if (!data || checking || !code.trim() || data.issues.length > 0 || celebrated.current === code) return undefined;
+    // Success moment: pasted code scores a full 100 with no problems at all. Once per distinct code.
+    if (!data || checking || !code.trim() || data.summary.healthScore < 100 || data.issues.length > 0 || celebrated.current === code) return undefined;
     const t = setTimeout(() => { celebrated.current = code; confetti(); }, 700); // waits so a result for older text never celebrates
     return () => clearTimeout(t);
   }, [data, checking, code]);
